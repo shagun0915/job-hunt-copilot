@@ -98,11 +98,18 @@ async function gmail<T>(path: string, params?: Record<string, string>): Promise<
   return res.json() as Promise<T>;
 }
 
-/** Broad query that catches most job-search correspondence. */
+/**
+ * Broad query that catches most job-search correspondence. Keywords match
+ * anywhere in the mail (not just the subject) — "Thank you for your interest"
+ * and "update on your candidacy" mails rarely say "application" in the
+ * subject. Promotions/Social are excluded; everything else (Primary, Updates,
+ * Forums, uncategorised) is in scope. The LLM triage drops the non-job noise.
+ */
 export const JOB_QUERY =
-  'newer_than:90d (category:primary OR category:updates) ' +
-  '(subject:(interview OR "online assessment" OR "coding challenge" OR application OR "next steps" OR recruiter OR "phone screen" OR offer OR "take-home" OR "take home") ' +
-  'OR from:(greenhouse.io OR lever.co OR ashbyhq.com OR myworkday.com OR hire.lever.co OR workday OR icims.com OR smartrecruiters.com))';
+  'newer_than:90d -category:promotions -category:social ' +
+  '(subject:(interview OR "online assessment" OR "coding challenge" OR application OR applying OR applied OR candidacy OR "next steps" OR recruiter OR "phone screen" OR offer OR "take-home" OR "take home" OR assessment OR hiring OR position) ' +
+  'OR "your application" OR "thank you for applying" OR "thanks for applying" OR "application status" OR "your candidacy" OR "we received your application" OR "move forward" OR "unfortunately" OR "interview" ' +
+  'OR from:(greenhouse.io OR lever.co OR ashbyhq.com OR myworkday.com OR hire.lever.co OR workday OR icims.com OR smartrecruiters.com OR jobvite.com OR successfactors OR taleo OR workable.com OR breezy.hr OR bamboohr.com OR linkedin.com OR wellfound.com))';
 
 export type GmailMessage = {
   id: string;
@@ -122,12 +129,24 @@ export type GmailThread = {
   lastMessageAt: Date | null;
 };
 
-export async function listJobThreadIds(maxResults = 25): Promise<string[]> {
-  const data = await gmail<{ threads?: { id: string }[] }>("threads", {
-    q: JOB_QUERY,
-    maxResults: String(maxResults),
-  });
-  return (data.threads ?? []).map((t) => t.id);
+export async function listJobThreadIds(maxResults = 50): Promise<string[]> {
+  const ids: string[] = [];
+  let pageToken: string | undefined;
+  while (ids.length < maxResults) {
+    const params: Record<string, string> = {
+      q: JOB_QUERY,
+      maxResults: String(Math.min(100, maxResults - ids.length)),
+    };
+    if (pageToken) params.pageToken = pageToken;
+    const data = await gmail<{
+      threads?: { id: string }[];
+      nextPageToken?: string;
+    }>("threads", params);
+    ids.push(...(data.threads ?? []).map((t) => t.id));
+    pageToken = data.nextPageToken;
+    if (!pageToken) break;
+  }
+  return ids;
 }
 
 export async function getThread(id: string): Promise<GmailThread> {

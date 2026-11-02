@@ -47,6 +47,8 @@ async function guessApplication(
   return null;
 }
 
+const SUMMARIZE_BUDGET_MS = 40_000;
+
 async function persistThread(t: GmailThread) {
   const existing = await prisma.emailThread.findUnique({
     where: { gmailThreadId: t.id },
@@ -96,7 +98,7 @@ async function persistThread(t: GmailThread) {
  * configured) summarize new/changed threads, link them to applications, and
  * extract deadlines. Caller is responsible for auth and cache revalidation.
  */
-export async function runInboxSync(maxThreads = 15): Promise<SyncResult> {
+export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
   let ids: string[];
   try {
     ids = await listJobThreadIds(maxThreads);
@@ -115,15 +117,21 @@ export async function runInboxSync(maxThreads = 15): Promise<SyncResult> {
   let deadlines = 0;
   let interviews = 0;
   const today = new Date().toISOString().slice(0, 10);
+  const startedAt = Date.now();
 
-  for (const id of ids) {
-    let t: GmailThread;
-    try {
-      t = await getThread(id);
-    } catch {
-      continue;
-    }
-    if (t.messages.length === 0) continue;
+  // Fetch from Gmail a few at a time (it's the slow, I/O-bound part); the
+  // DB writes and LLM calls below stay sequential to respect rate limits.
+  const FETCH_BATCH = 5;
+  const threads: (GmailThread | null)[] = [];
+  for (let i = 0; i < ids.length; i += FETCH_BATCH) {
+    const batch = await Promise.all(
+      ids.slice(i, i + FETCH_BATCH).map((id) => getThread(id).catch(() => null)),
+    );
+    threads.push(...batch);
+  }
+
+  for (const t of threads) {
+    if (!t || t.messages.length === 0) continue;
 
     const {
       threadRowId,
@@ -135,8 +143,12 @@ export async function runInboxSync(maxThreads = 15): Promise<SyncResult> {
     if (isNew) created++;
     else if (hasNewMessages) updated++;
 
+    // Stay inside the function's 60s budget; anything skipped here is still
+    // unsummarized, so the next sync picks it up.
     const shouldSummarize =
-      aiConfigured && (isNew || hasNewMessages || !alreadySummarized);
+      aiConfigured &&
+      Date.now() - startedAt < SUMMARIZE_BUDGET_MS &&
+      (isNew || hasNewMessages || !alreadySummarized);
     if (!shouldSummarize) continue;
 
     try {
