@@ -28,7 +28,9 @@ export default async function InboxPage() {
       application: { include: { company: true } },
       _count: { select: { messages: true } },
     },
-    orderBy: [{ actionNeeded: "desc" }, { lastMessageAt: "desc" }],
+    // Newest first, like a mail client. Sorting "action needed" first buried
+    // new mail that hadn't been summarised yet.
+    orderBy: { lastMessageAt: { sort: "desc", nulls: "last" } },
   });
 
   return (

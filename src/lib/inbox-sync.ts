@@ -1,8 +1,10 @@
+import OpenAI from "openai";
 import { prisma } from "@/lib/prisma";
 import { aiConfigured } from "@/lib/env";
 import { getThread, listJobThreadIds, type GmailThread } from "@/lib/gmail";
 import { summarizeThread } from "@/lib/ai/summarize-thread";
 import { disambiguateByRole } from "@/lib/application-match";
+import { needsSummary } from "@/lib/thread-rules";
 
 export type SyncResult = {
   error?: string;
@@ -12,6 +14,9 @@ export type SyncResult = {
   summarized?: number;
   deadlines?: number;
   interviews?: number;
+  /** Threads still waiting for the model; the next sync retries them. */
+  pending?: number;
+  rateLimited?: boolean;
 };
 
 /**
@@ -88,7 +93,7 @@ async function persistThread(t: GmailThread) {
     threadRowId: thread.id,
     isNew: !existing,
     hasNewMessages: newMsgs.length > 0,
-    alreadySummarized: Boolean(existing?.summarizedAt),
+    summarizedAt: existing?.summarizedAt ?? null,
     existingApplicationId: existing?.applicationId ?? null,
   };
 }
@@ -116,6 +121,8 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
   let summarized = 0;
   let deadlines = 0;
   let interviews = 0;
+  let pending = 0;
+  let rateLimited = false;
   const today = new Date().toISOString().slice(0, 10);
   const startedAt = Date.now();
 
@@ -137,7 +144,7 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
       threadRowId,
       isNew,
       hasNewMessages,
-      alreadySummarized,
+      summarizedAt,
       existingApplicationId,
     } = await persistThread(t);
     if (isNew) created++;
@@ -145,11 +152,12 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
 
     // Stay inside the function's 60s budget; anything skipped here is still
     // unsummarized, so the next sync picks it up.
-    const shouldSummarize =
-      aiConfigured &&
-      Date.now() - startedAt < SUMMARIZE_BUDGET_MS &&
-      (isNew || hasNewMessages || !alreadySummarized);
-    if (!shouldSummarize) continue;
+    if (!aiConfigured || !needsSummary(summarizedAt, t.lastMessageAt)) continue;
+    // Once the provider rate-limits, further calls only burn the time budget.
+    if (rateLimited || Date.now() - startedAt >= SUMMARIZE_BUDGET_MS) {
+      pending++;
+      continue;
+    }
 
     try {
       const { data } = await summarizeThread({
@@ -195,9 +203,9 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
       if (data.deadline) {
         const dueAt = new Date(data.deadline.dueAt);
         if (!Number.isNaN(dueAt.getTime())) {
+          // Not by title: the model can word it differently on a re-read.
           const dupe = await prisma.deadline.findFirst({
             where: {
-              title: data.deadline.title,
               dueAt,
               source: `email:${t.id}`,
             },
@@ -256,10 +264,21 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
           }
         }
       }
-    } catch {
-      // summary is best-effort; the thread is already stored
+    } catch (e) {
+      // The thread is already stored; needsSummary() retries it next time.
+      pending++;
+      if (e instanceof OpenAI.APIError && e.status === 429) rateLimited = true;
     }
   }
 
-  return { scanned: ids.length, created, updated, summarized, deadlines, interviews };
+  return {
+    scanned: ids.length,
+    created,
+    updated,
+    summarized,
+    deadlines,
+    interviews,
+    pending,
+    rateLimited,
+  };
 }

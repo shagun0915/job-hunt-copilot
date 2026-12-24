@@ -24,6 +24,13 @@ export function SyncButton() {
           Scanned {state.scanned} · {state.created} new · {state.updated} updated ·{" "}
           {state.summarized} summarized · {state.deadlines} deadlines ·{" "}
           {state.interviews} interviews
+          {state.pending ? (
+            <span className="block text-amber-600 dark:text-amber-400">
+              {state.pending} not summarised yet
+              {state.rateLimited ? " (AI rate limit or daily quota)" : ""}. Sync
+              again later.
+            </span>
+          ) : null}
         </span>
       ) : null}
     </form>

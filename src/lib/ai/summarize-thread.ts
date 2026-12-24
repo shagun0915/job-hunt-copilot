@@ -120,6 +120,31 @@ Return ONLY JSON:
   interview is null.
 Today's date is provided; resolve relative dates ("by Friday", "within 5 days", "tomorrow at 10am") against it.`;
 
+const TRANSCRIPT_LIMIT = 14000;
+
+type ThreadMessage = { from: string; date: string; body: string };
+
+/**
+ * Messages in order, dropping the OLDEST first when over the limit: the
+ * schedule or ask that matters is usually in the latest reply.
+ */
+export function buildTranscript(messages: ThreadMessage[]): string {
+  const blocks = messages.map(
+    (m, i) =>
+      `--- Message ${i + 1} — from ${m.from} on ${m.date} ---\n${m.body
+        .trim()
+        .slice(0, 4000)}`,
+  );
+  const kept: string[] = [];
+  let size = 0;
+  for (const block of blocks.reverse()) {
+    size += block.length + 2;
+    if (kept.length && size > TRANSCRIPT_LIMIT) break;
+    kept.unshift(block);
+  }
+  return kept.join("\n\n");
+}
+
 export async function summarizeThread({
   subject,
   messages,
@@ -129,21 +154,9 @@ export async function summarizeThread({
   messages: { from: string; date: string; body: string }[];
   today: string;
 }): Promise<{ data: ThreadSummary; model: string }> {
-  const transcript = messages
-    .map(
-      (m, i) =>
-        `--- Message ${i + 1} — from ${m.from} on ${m.date} ---\n${m.body
-          .trim()
-          .slice(0, 4000)}`,
-    )
-    .join("\n\n");
-
   return chatJSON({
     system: SYSTEM,
-    user: `Today: ${today}\nSubject: ${subject ?? "(none)"}\n\n${transcript.slice(
-      0,
-      14000,
-    )}`,
+    user: `Today: ${today}\nSubject: ${subject ?? "(none)"}\n\n${buildTranscript(messages)}`,
     schema,
     maxTokens: 1200,
   });
