@@ -123,6 +123,7 @@ export default async function ThreadDetail({
                     {thread.application.company.name} · {thread.application.role} →
                   </Link>
                   <form
+                    key={thread.applicationId}
                     action={linkThreadToApplication}
                     className="mt-3 flex items-center gap-2"
                   >

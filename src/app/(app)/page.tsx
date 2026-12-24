@@ -27,7 +27,7 @@ export default async function Dashboard() {
       prisma.statusEvent.findMany({
         include: { application: { include: { company: true } } },
         orderBy: { createdAt: "desc" },
-        take: 8,
+        take: 20,
       }),
       prisma.interview.findMany({
         where: { scheduledAt: { gte: now } },
@@ -218,7 +218,10 @@ export default async function Dashboard() {
               <CardBody>
                 <h2 className="mb-3 text-lg font-semibold">Recent activity</h2>
                 <ul className="space-y-2 text-sm">
-                  {recentEvents.map((e) => (
+                  {recentEvents
+                    .filter((e) => e.from !== e.to)
+                    .slice(0, 8)
+                    .map((e) => (
                     <li key={e.id} className="flex justify-between gap-2">
                       <span>
                         <Link

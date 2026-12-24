@@ -119,7 +119,13 @@ export default async function ApplicationDetail({
       <Card className="mb-6">
         <CardBody className="flex flex-wrap items-center gap-3">
           <StatusBadge status={app.status} />
-          <form action={setStatus} className="flex items-center gap-2">
+          {/* keyed on the saved status: React resets a form after its
+              action, which would show the previous one */}
+          <form
+            key={app.status}
+            action={setStatus}
+            className="flex items-center gap-2"
+          >
             <input type="hidden" name="id" value={app.id} />
             <select
               name="status"
@@ -457,13 +463,17 @@ export default async function ApplicationDetail({
             <CardBody>
               <h2 className="mb-3 text-sm font-semibold">Timeline</h2>
               <ol className="space-y-2 text-sm">
-                {app.statusEvents.map((e) => (
+                {app.statusEvents
+                  .filter((e) => e.from !== e.to || e.note)
+                  .map((e) => (
                   <li key={e.id} className="flex gap-3">
                     <span className="mt-0.5 text-xs text-muted">
                       {fmtDate(e.createdAt)}
                     </span>
                     <span>
-                      {e.from ? (
+                      {e.from === e.to ? (
+                        <strong>{STATUS_META[e.to].label}</strong>
+                      ) : e.from ? (
                         <>
                           {STATUS_META[e.from].label} →{" "}
                           <strong>{STATUS_META[e.to].label}</strong>

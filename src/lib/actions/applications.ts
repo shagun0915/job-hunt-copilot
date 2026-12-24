@@ -199,7 +199,8 @@ export async function setStatus(formData: FormData) {
     where: { id },
     select: { status: true, appliedAt: true },
   });
-  if (!current) return;
+  // Same status and nothing to note: don't log a "Ghosted → Ghosted" event.
+  if (!current || (current.status === to && !note)) return;
 
   await prisma.application.update({
     where: { id },
