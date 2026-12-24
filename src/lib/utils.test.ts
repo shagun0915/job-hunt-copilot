@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { daysBetween, fmtSalary, relativeDays } from "./utils";
+import { daysBetween, fmtSalary, relativeDays, readDateTime } from "./utils";
 
 describe("fmtSalary", () => {
   it("formats a range in k", () => {
@@ -37,5 +37,22 @@ describe("relativeDays", () => {
     expect(relativeDays(new Date("2026-06-10T12:00:00Z"))).toBe("5d ago");
     expect(relativeDays(new Date("2026-06-22T12:00:00Z"))).toBe("in 7d");
     expect(relativeDays(null)).toBe("");
+  });
+});
+
+describe("readDateTime", () => {
+  const form = (entries: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(entries)) f.set(k, v);
+    return f;
+  };
+
+  it("combines the date and time fields", () => {
+    const d = readDateTime(form({ dueAtDate: "2027-01-25", dueAtTime: "14:45" }), "dueAt");
+    expect(d).toEqual(new Date("2027-01-25T14:45"));
+  });
+
+  it("returns null without a date", () => {
+    expect(readDateTime(form({ dueAtTime: "14:45" }), "dueAt")).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireViewer } from "@/lib/viewer";
+import { readDateTime } from "@/lib/utils";
 
 export async function addContact(formData: FormData) {
   await requireViewer();
@@ -36,8 +37,8 @@ export async function deleteContact(formData: FormData) {
 export async function addDeadline(formData: FormData) {
   await requireViewer();
   const applicationId = String(formData.get("applicationId")) || null;
-  const dueAt = new Date(String(formData.get("dueAt")));
-  if (Number.isNaN(dueAt.getTime())) return;
+  const dueAt = readDateTime(formData, "dueAt");
+  if (!dueAt) return;
 
   await prisma.deadline.create({
     data: {
@@ -87,15 +88,13 @@ export async function deleteDeadline(formData: FormData) {
 export async function addInterview(formData: FormData) {
   await requireViewer();
   const applicationId = String(formData.get("applicationId"));
-  const scheduledRaw = String(formData.get("scheduledAt") ?? "");
-  const scheduledAt = scheduledRaw ? new Date(scheduledRaw) : null;
+  const scheduledAt = readDateTime(formData, "scheduledAt");
 
   await prisma.interview.create({
     data: {
       applicationId,
       type: (String(formData.get("type")) || "OTHER") as InterviewType,
-      scheduledAt:
-        scheduledAt && !Number.isNaN(scheduledAt.getTime()) ? scheduledAt : null,
+      scheduledAt,
       location: String(formData.get("location") ?? "") || null,
       withNames: String(formData.get("withNames") ?? "")
         .split(",")

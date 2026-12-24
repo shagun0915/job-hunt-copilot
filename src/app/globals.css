@@ -11,6 +11,7 @@
   --primary-fg: #ffffff;
   --ring: #efb1bd;
   --shadow-color: 110 60 50;
+  color-scheme: light;
   --blush: #fbe3e4;
   --blush-ink: #8f3348;
   --peach: #fde6d3;
@@ -37,6 +38,8 @@
     --primary-fg: #2b1117;
     --ring: #8f4655;
     --shadow-color: 0 0 0;
+    /* Native pickers and dropdowns draw dark too. */
+    color-scheme: dark;
     --blush: #3d242a;
     --blush-ink: #f6b9c4;
     --peach: #3d2a1f;

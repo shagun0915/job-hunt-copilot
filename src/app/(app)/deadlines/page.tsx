@@ -1,3 +1,4 @@
+import { DateTimeField } from "@/components/date-time-field";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardBody, PageHeader } from "@/components/ui";
@@ -56,12 +57,7 @@ export default async function DeadlinesPage() {
                 ),
               )}
             </select>
-            <input
-              type="datetime-local"
-              name="dueAt"
-              required
-              className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"
-            />
+            <DateTimeField name="dueAt" defaultTime="23:59" required className="*:h-9" />
             <SubmitButton pendingText="Adding…">Add</SubmitButton>
           </form>
         </CardBody>

@@ -26,6 +26,15 @@ export function fmtDateTime(d: Date | string | null | undefined) {
   });
 }
 
+/** Combine a DateTimeField's two inputs; null when no date was picked. */
+export function readDateTime(formData: FormData, name: string): Date | null {
+  const date = String(formData.get(`${name}Date`) ?? "");
+  if (!date) return null;
+  const time = String(formData.get(`${name}Time`) ?? "") || "00:00";
+  const value = new Date(`${date}T${time}`);
+  return Number.isNaN(value.getTime()) ? null : value;
+}
+
 export function daysBetween(a: Date, b: Date) {
   return Math.round((a.getTime() - b.getTime()) / 86_400_000);
 }

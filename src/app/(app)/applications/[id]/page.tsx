@@ -1,3 +1,4 @@
+import { DateTimeField } from "@/components/date-time-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Trash2 } from "lucide-react";
@@ -329,6 +330,11 @@ export default async function ApplicationDetail({
                     <div className="flex items-center justify-between">
                       <span className="font-medium">
                         {iv.type.replaceAll("_", " ").toLowerCase()}
+                        {iv.outcome && (
+                          <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">
+                            {iv.outcome}
+                          </span>
+                        )}
                       </span>
                       <span className="text-xs text-muted">
                         {fmtDateTime(iv.scheduledAt)}
@@ -348,7 +354,10 @@ export default async function ApplicationDetail({
                       </p>
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {/* keyed on the saved values: React resets a form after
+                          its action, which would show the old choice */}
                       <form
+                        key={`${iv.outcome}|${iv.debrief}`}
                         action={updateInterviewOutcome}
                         className="flex flex-1 flex-wrap items-center gap-2"
                       >
@@ -417,11 +426,7 @@ export default async function ApplicationDetail({
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="datetime-local"
-                    name="scheduledAt"
-                    className="h-8 rounded-lg border border-border bg-surface px-2 text-sm"
-                  />
+                  <DateTimeField name="scheduledAt" defaultTime="10:00" className="sm:col-span-2" />
                   <input
                     name="location"
                     placeholder="Zoom / onsite / HackerRank"
@@ -614,7 +619,7 @@ export default async function ApplicationDetail({
                     placeholder="e.g. HackerRank OA"
                     className="h-8 w-full rounded-lg border border-border bg-surface px-2 text-sm"
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2">
                     <select
                       name="type"
                       className="h-8 rounded-lg border border-border bg-surface px-2 text-sm"
@@ -632,12 +637,7 @@ export default async function ApplicationDetail({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="datetime-local"
-                      name="dueAt"
-                      required
-                      className="h-8 rounded-lg border border-border bg-surface px-2 text-sm"
-                    />
+                    <DateTimeField name="dueAt" defaultTime="23:59" required />
                   </div>
                   <SubmitButton size="sm" pendingText="Adding…">
                     Add
