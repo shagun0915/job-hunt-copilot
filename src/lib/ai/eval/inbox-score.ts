@@ -1,7 +1,7 @@
 import type { ThreadSummary } from "@/lib/ai/summarize-thread";
 
 type DeadlineType = NonNullable<ThreadSummary["deadline"]>["type"];
-type InterviewType = NonNullable<ThreadSummary["interview"]>["type"];
+type InterviewType = ThreadSummary["interviews"][number]["type"];
 
 /**
  * What a labelled thread should produce. Every field is optional: leave one
@@ -15,7 +15,10 @@ export type InboxExpect = {
   /** Case-insensitive substring of the extracted company. */
   company?: string;
   deadline?: null | { type?: DeadlineType[]; date?: string };
-  interview?: null | { type?: InterviewType[]; date?: string; hasTime?: boolean };
+  /** type/date/time are checked against the earliest round; count, all. */
+  interview?:
+    | null
+    | { type?: InterviewType[]; date?: string; hasTime?: boolean; count?: number };
 };
 
 export type FieldResult = {
@@ -94,7 +97,9 @@ export function scoreCase(
   }
 
   if (expect.interview !== undefined) {
-    const got = actual.interview ?? null;
+    const got =
+      [...actual.interviews].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0] ??
+      null;
     const want = expect.interview;
     add(
       "interview.present",
@@ -102,6 +107,14 @@ export function scoreCase(
       want === null ? "none" : "extracted",
       got === null ? "none" : "extracted",
     );
+    if (want?.count) {
+      add(
+        "interview.count",
+        actual.interviews.length === want.count,
+        String(want.count),
+        String(actual.interviews.length),
+      );
+    }
     if (want?.type) {
       add(
         "interview.type",

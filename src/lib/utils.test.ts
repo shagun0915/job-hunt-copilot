@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { daysBetween, fmtSalary, relativeDays, readDateTime } from "./utils";
+import { daysBetween, fmtSalary, relativeDays, readDateTime, parseModelDate, startOfAppDay } from "./utils";
 
 describe("fmtSalary", () => {
   it("formats a range in k", () => {
@@ -49,10 +49,28 @@ describe("readDateTime", () => {
 
   it("combines the date and time fields", () => {
     const d = readDateTime(form({ dueAtDate: "2027-01-25", dueAtTime: "14:45" }), "dueAt");
-    expect(d).toEqual(new Date("2027-01-25T14:45"));
+    expect(d).toEqual(new Date("2027-01-25T09:15:00Z"));
   });
 
   it("returns null without a date", () => {
     expect(readDateTime(form({ dueAtTime: "14:45" }), "dueAt")).toBeNull();
+  });
+});
+
+describe("IST handling", () => {
+  it("respects an offset and assumes IST without one", () => {
+    expect(parseModelDate("2027-01-25T10:00:00+05:30")).toEqual(new Date("2027-01-25T04:30:00Z"));
+    expect(parseModelDate("2027-01-25T10:00:00")).toEqual(new Date("2027-01-25T04:30:00Z"));
+    expect(parseModelDate("2027-01-25T10:00:00-08:00")).toEqual(new Date("2027-01-25T18:00:00Z"));
+  });
+
+  it("reads a bare date as the end of that day", () => {
+    expect(parseModelDate("2027-01-25")).toEqual(new Date("2027-01-25T18:29:00Z"));
+  });
+
+  it("starts the day at IST midnight", () => {
+    expect(startOfAppDay(new Date("2027-01-24T20:00:00Z"))).toEqual(
+      new Date("2027-01-24T18:30:00Z"),
+    );
   });
 });

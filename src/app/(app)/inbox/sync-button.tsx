@@ -29,6 +29,9 @@ export function SyncButton() {
               {state.pending} not summarised yet
               {state.rateLimited ? " (AI rate limit or daily quota)" : ""}. Sync
               again later.
+              {state.failure ? (
+                <span className="block">{state.failure}</span>
+              ) : null}
             </span>
           ) : null}
         </span>

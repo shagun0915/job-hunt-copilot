@@ -1,10 +1,13 @@
 import OpenAI from "openai";
+import { aiErrorMessage } from "@/lib/openai";
 import { prisma } from "@/lib/prisma";
+import { dayInAppZone, parseModelDate } from "@/lib/utils";
 import { aiConfigured } from "@/lib/env";
 import { getThread, listJobThreadIds, type GmailThread } from "@/lib/gmail";
 import { summarizeThread } from "@/lib/ai/summarize-thread";
 import { disambiguateByRole } from "@/lib/application-match";
 import { needsSummary } from "@/lib/thread-rules";
+import { planInterviews } from "@/lib/interview-rounds";
 
 export type SyncResult = {
   error?: string;
@@ -17,6 +20,8 @@ export type SyncResult = {
   /** Threads still waiting for the model; the next sync retries them. */
   pending?: number;
   rateLimited?: boolean;
+  /** Why the first failed summary failed, with its subject. */
+  failure?: string;
 };
 
 /**
@@ -123,7 +128,8 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
   let interviews = 0;
   let pending = 0;
   let rateLimited = false;
-  const today = new Date().toISOString().slice(0, 10);
+  let failure: string | undefined;
+  const today = dayInAppZone(new Date());
   const startedAt = Date.now();
 
   // Fetch from Gmail a few at a time (it's the slow, I/O-bound part); the
@@ -166,7 +172,7 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
         messages: t.messages.map((m) => ({
           // Name and address: the phishing check needs the sender's domain.
           from: m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email,
-          date: m.date?.toISOString().slice(0, 10) ?? "unknown",
+          date: m.date ? dayInAppZone(m.date) : "unknown",
           body: m.bodyText || m.snippet,
         })),
       });
@@ -201,8 +207,8 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
       summarized++;
 
       if (data.deadline) {
-        const dueAt = new Date(data.deadline.dueAt);
-        if (!Number.isNaN(dueAt.getTime())) {
+        const dueAt = parseModelDate(data.deadline.dueAt);
+        if (dueAt) {
           // Not by title: the model can word it differently on a re-read.
           const dupe = await prisma.deadline.findFirst({
             where: {
@@ -228,46 +234,44 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
 
       // Interview.applicationId is required, so only auto-create when the
       // thread actually resolved to one application (never guess here).
-      if (data.interview && appId) {
-        const scheduledAt = new Date(data.interview.scheduledAt);
-        if (!Number.isNaN(scheduledAt.getTime())) {
-          const source = `email:${t.id}`;
-          const dupe = await prisma.interview.findFirst({
-            where: { applicationId: appId, source },
+      const rounds = data.interviews.flatMap((r) => {
+        const scheduledAt = parseModelDate(r.scheduledAt);
+        if (!r.scheduledAt.includes("T") || !scheduledAt) {
+          return [];
+        }
+        return [
+          {
+            type: r.type,
+            scheduledAt,
+            durationMin: r.durationMin ?? undefined,
+            location: r.location ?? undefined,
+            withNames: r.withNames ?? [],
+          },
+        ];
+      });
+      if (rounds.length && appId) {
+        const source = `email:${t.id}`;
+        const existing = await prisma.interview.findMany({
+          where: { applicationId: appId },
+          select: { id: true, scheduledAt: true, source: true },
+        });
+        const plan = planInterviews(existing, rounds, source);
+        for (const round of plan.create) {
+          await prisma.interview.create({
+            data: { applicationId: appId, source, ...round },
           });
-          if (!dupe) {
-            await prisma.interview.create({
-              data: {
-                applicationId: appId,
-                type: data.interview.type,
-                scheduledAt,
-                durationMin: data.interview.durationMin ?? undefined,
-                location: data.interview.location ?? undefined,
-                withNames: data.interview.withNames ?? [],
-                source,
-              },
-            });
-            interviews++;
-          } else if (dupe.scheduledAt?.getTime() !== scheduledAt.getTime()) {
-            // A later message in the same thread rescheduled it — update in
-            // place rather than creating a second interview for one thread.
-            await prisma.interview.update({
-              where: { id: dupe.id },
-              data: {
-                type: data.interview.type,
-                scheduledAt,
-                durationMin: data.interview.durationMin ?? undefined,
-                location: data.interview.location ?? undefined,
-                withNames: data.interview.withNames ?? [],
-              },
-            });
-          }
+          interviews++;
+        }
+        for (const { id, round } of plan.update) {
+          await prisma.interview.update({ where: { id }, data: round });
         }
       }
     } catch (e) {
       // The thread is already stored; needsSummary() retries it next time.
       pending++;
       if (e instanceof OpenAI.APIError && e.status === 429) rateLimited = true;
+      failure ??= `${t.subject ?? "(no subject)"}: ${aiErrorMessage(e)}`;
+      console.error("summarize failed", t.id, e);
     }
   }
 
@@ -280,5 +284,6 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
     interviews,
     pending,
     rateLimited,
+    failure,
   };
 }

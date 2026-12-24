@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardBody, EmptyState, LinkButton, Monogram, PageHeader, Stat } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
-import { fmtDate, fmtDateTime, relativeDays, daysBetween } from "@/lib/utils";
+import { fmtDate, fmtDateTime, relativeDays, daysBetween, startOfAppDay } from "@/lib/utils";
 import { STATUS_META } from "@/lib/status";
 
 export const metadata = { title: "Dashboard · Job Hunt Copilot" };
@@ -19,7 +19,7 @@ export default async function Dashboard() {
         orderBy: { updatedAt: "desc" },
       }),
       prisma.deadline.findMany({
-        where: { completedAt: null, dueAt: { gte: startOfDay(now) } },
+        where: { completedAt: null, dueAt: { gte: startOfAppDay(now) } },
         include: { application: { include: { company: true } } },
         orderBy: { dueAt: "asc" },
         take: 6,
@@ -272,10 +272,4 @@ export default async function Dashboard() {
       )}
     </div>
   );
-}
-
-function startOfDay(d: Date) {
-  const c = new Date(d);
-  c.setHours(0, 0, 0, 0);
-  return c;
 }

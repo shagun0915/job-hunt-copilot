@@ -184,6 +184,23 @@ export const INBOX_CASES: InboxCase[] = [
     },
   },
   {
+    id: "multi-round-please-confirm",
+    note: "Several rounds in one email, awaiting confirmation → one entry each.",
+    subject: "Rescheduled: [Please Confirm] Meet Interviews - Monday, January 25, 2027",
+    messages: [
+      {
+        from: "Recruiting Coordinator <scheduling@bigsearch.example>",
+        date: TODAY,
+        body: "Hi Shagun,\n\nYour interviews have been rescheduled. Please confirm the new schedule below.\n\nMonday, January 25, 2027 (all times IST), over Google Meet:\n10:00 AM - 10:45 AM: Coding, with A. Sharma\n11:00 AM - 11:45 AM: Coding, with R. Iyer\n12:00 PM - 12:45 PM: System design, with M. Khan\n\nRegards,\nRecruiting Coordination",
+      },
+    ],
+    expect: {
+      possiblePhishing: false,
+      actionNeeded: true,
+      interview: { date: "2027-01-25", hasTime: true, count: 3 },
+    },
+  },
+  {
     id: "onsite-loop",
     note: "Multi-round virtual onsite → ONSITE.",
     subject: "Virtual onsite details — Tidewater Data",

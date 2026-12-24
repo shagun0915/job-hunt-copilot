@@ -36,26 +36,31 @@ const schema = z.object({
     })
     .nullable()
     .optional(),
-  interview: z
-    .object({
-      type: z.enum([
-        "RECRUITER_SCREEN",
-        "TECHNICAL_PHONE",
-        "ONLINE_ASSESSMENT",
-        "TAKE_HOME",
-        "SYSTEM_DESIGN",
-        "BEHAVIORAL",
-        "ONSITE",
-        "FINAL",
-        "OTHER",
-      ]),
-      scheduledAt: z.string(), // ISO 8601 datetime, with time
-      durationMin: z.number().nullable().optional(),
-      location: z.string().nullable().optional(),
-      withNames: z.array(z.string()).optional(),
-    })
-    .nullable()
-    .optional(),
+  // Lenient on purpose: one odd field must not throw away the whole summary.
+  interviews: z.preprocess(
+    (v) => (v == null ? [] : Array.isArray(v) ? v : [v]),
+    z.array(
+      z.object({
+        type: z
+          .enum([
+            "RECRUITER_SCREEN",
+            "TECHNICAL_PHONE",
+            "ONLINE_ASSESSMENT",
+            "TAKE_HOME",
+            "SYSTEM_DESIGN",
+            "BEHAVIORAL",
+            "ONSITE",
+            "FINAL",
+            "OTHER",
+          ])
+          .catch("OTHER"),
+        scheduledAt: z.string(), // ISO 8601 datetime, with time
+        durationMin: z.number().nullable().optional().catch(null),
+        location: z.string().nullable().optional().catch(null),
+        withNames: z.array(z.string()).optional().catch([]),
+      }),
+    ),
+  ),
 });
 
 export type ThreadSummary = z.infer<typeof schema>;
@@ -101,23 +106,25 @@ Return ONLY JSON:
   * "OTHER" — a real deadline that doesn't fit the above
   If the thread both asks for an RSVP/response AND confirms an actual
   scheduled interview time, you can return both a RESPOND_BY deadline (for
-  the earlier confirm-by date, if any) and an interview (below) — they
+  the earlier confirm-by date, if any) and interviews (below) — they
   describe different things.
   Otherwise deadline is null.
-- interview (object|null): ONLY when the email confirms an actual scheduled
-  interview with both a date AND a time (not just "let's find a time" or a
-  scheduling-link with no slot picked yet — that's a RESPOND_BY deadline
-  instead, not an interview). Return { type, scheduledAt (ISO 8601 datetime,
-  include the time and timezone offset if given), durationMin (number|null),
-  location (string|null — "Zoom", "onsite", a platform name, an address),
-  withNames (string[] — interviewer names and/or roles mentioned, e.g.
-  ["Priya Nair (Recruiter)"]) }. type is exactly one of: "RECRUITER_SCREEN",
-  "TECHNICAL_PHONE", "ONLINE_ASSESSMENT", "TAKE_HOME", "SYSTEM_DESIGN",
-  "BEHAVIORAL", "ONSITE", "FINAL", "OTHER" — pick by what the round actually
-  is (a recruiter call is RECRUITER_SCREEN, a coding round is
-  TECHNICAL_PHONE or ONSITE depending on format, a multi-round onsite/virtual
-  onsite loop is ONSITE, the last round before an offer is FINAL). Otherwise
-  interview is null.
+- interviews (array, [] if none): one entry PER ROUND that has a specific date
+  AND time set by the company. An email listing three rounds gives three
+  entries. A scheduled slot still counts when the email asks you to confirm it
+  ("please confirm", "rescheduled to"). It does NOT count when the candidate
+  still has to choose ("let's find a time", a scheduling link, a list of
+  optional slots) — that's a RESPOND_BY deadline instead. If a later message
+  moves the schedule, return only the latest times. Each entry is
+  { type, scheduledAt (ISO 8601 datetime, include the time and timezone offset
+  if given; IST is +05:30), durationMin (number|null), location (string|null —
+  "Google Meet", "Zoom", "onsite", an address), withNames (string[] —
+  interviewer names and/or roles mentioned, e.g. ["Priya Nair (Recruiter)"]) }.
+  type is exactly one of: "RECRUITER_SCREEN", "TECHNICAL_PHONE",
+  "ONLINE_ASSESSMENT", "TAKE_HOME", "SYSTEM_DESIGN", "BEHAVIORAL", "ONSITE",
+  "FINAL", "OTHER" — pick by what the round actually is (a recruiter call is
+  RECRUITER_SCREEN, a coding round is TECHNICAL_PHONE, or ONSITE if it is part
+  of an onsite loop, the last round before an offer is FINAL).
 Today's date is provided; resolve relative dates ("by Friday", "within 5 days", "tomorrow at 10am") against it.`;
 
 const TRANSCRIPT_LIMIT = 14000;
@@ -133,7 +140,7 @@ export function buildTranscript(messages: ThreadMessage[]): string {
     (m, i) =>
       `--- Message ${i + 1} — from ${m.from} on ${m.date} ---\n${m.body
         .trim()
-        .slice(0, 4000)}`,
+        .slice(0, 8000)}`,
   );
   const kept: string[] = [];
   let size = 0;
@@ -158,6 +165,6 @@ export async function summarizeThread({
     system: SYSTEM,
     user: `Today: ${today}\nSubject: ${subject ?? "(none)"}\n\n${buildTranscript(messages)}`,
     schema,
-    maxTokens: 1200,
+    maxTokens: 2000,
   });
 }

@@ -8,6 +8,7 @@ const base: ThreadSummary = {
   category: "other",
   actionNeeded: false,
   possiblePhishing: false,
+  interviews: [],
 };
 
 const failed = (fields: ReturnType<typeof scoreCase>) =>
@@ -40,7 +41,7 @@ describe("scoreCase", () => {
   it("flags an invented interview when none was expected", () => {
     const actual: ThreadSummary = {
       ...base,
-      interview: { type: "OTHER", scheduledAt: "2026-11-11T09:00:00" },
+      interviews: [{ type: "OTHER", scheduledAt: "2026-11-11T09:00:00" }],
     };
     expect(failed(scoreCase({ interview: null }, actual))).toEqual(["interview.present"]);
   });
@@ -48,7 +49,7 @@ describe("scoreCase", () => {
   it("requires a time component when hasTime is set", () => {
     const dateOnly: ThreadSummary = {
       ...base,
-      interview: { type: "ONSITE", scheduledAt: "2026-12-03" },
+      interviews: [{ type: "ONSITE", scheduledAt: "2026-12-03" }],
     };
     expect(
       failed(scoreCase({ interview: { date: "2026-12-03", hasTime: true } }, dateOnly)),
