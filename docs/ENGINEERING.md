@@ -130,8 +130,26 @@ token that 401s triggers one forced refresh + retry. The sync pages through up t
 50 recent threads (90 days, all tabs but Promotions and Social), matching job
 keywords in the body as well as the subject. MIME payloads are walked to
 pull `text/plain` (falling back to stripped HTML). `syncInbox()` upserts
-threads/messages, summarizes only new or changed threads, best-effort links each
-thread to an application, and can create a new application straight from a thread.
+threads/messages, summarizes threads that are new, changed or failed last time,
+best-effort links each thread to an application, and can create a new application
+straight from a thread. A long thread is trimmed from the oldest end, so the
+latest reschedule survives. Summarising stops at a time budget or the first rate
+limit; the sync result says how many threads are waiting and why.
+
+When a thread links to exactly one application, the summary also creates its
+deadlines and one interview per scheduled round. Reading the thread again moves a
+rescheduled round in place rather than adding a second one, never deletes (a row
+may hold prep notes), and skips days with a hand-added interview
+(`src/lib/interview-rounds.ts`). Auto-replies that rewrite the subject become
+separate Gmail threads, so the inbox nests them under the thread they answer at
+display time (`src/lib/thread-grouping.ts`).
+
+### Time zone
+
+The one user is in India and Vercel runs in UTC, so form input, dates read from
+email and every displayed time name `Asia/Kolkata` explicitly
+(`src/lib/utils.ts`). An explicit offset in an email is respected. A migration
+corrected the rows stored before this.
 
 ### Semantic search (`src/lib/search.ts`)
 
@@ -208,7 +226,9 @@ account or nobody. What is worth calling out:
 ## Tests & CI
 
 `npm test` runs Vitest over the pure logic — ATS board HTML parsing, the Gmail
-MIME walker, salary/date formatting, status metadata. GitHub Actions
+MIME walker, email-to-application matching, interview-round reconciliation,
+auto-reply grouping, time-zone and salary formatting, status metadata, eval
+scoring. GitHub Actions
 (`.github/workflows/ci.yml`) spins up Postgres and runs migrate → typecheck →
 lint → test → build on every push and PR, all in fully-degraded mode (no API
 keys) to prove the graceful-degradation contract.
@@ -219,7 +239,7 @@ Unit tests can't tell whether a prompt change made the model worse, so the inbox
 summariser (the source of deadlines, interviews and the phishing flag) has an
 eval. `src/lib/ai/eval/inbox-cases.ts` holds hand-labelled threads with fictional
 companies and people: scams, legitimate lookalikes, relative dates, a reschedule,
-a prompt injection. `npm run eval:inbox` runs them through the real model and
+a multi-round invite, a prompt injection. `npm run eval:inbox` runs them through the real model and
 reports per-field accuracy plus misses and false alarms. A label asserts only the
 fields it is sure about.
 

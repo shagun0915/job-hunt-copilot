@@ -44,7 +44,7 @@ next step.
 | **JD extraction** | Paste a job description → structured summary, must-haves, nice-to-haves, tech stack and **red flags** |
 | **ATS pass** | Résumé-to-JD match score, **before → after**, with the gaps it won't fabricate a fix for — listed, not papered over |
 | **Candidate profile** | One record of facts (availability, employment status, a "never claim" list) that keeps every AI-written word accurate |
-| **Gmail inbox sync** | Triages recruiter email, links threads to applications, extracts deadlines, flags likely phishing |
+| **Gmail inbox sync** | Triages recruiter email, links threads to applications, creates deadlines and interview rounds, groups auto-replies, flags likely phishing |
 | **Deadlines & interviews** | OA/take-home/respond-by tracking, prep notes, outcome + debrief |
 | **Draft generator** | Cover letters, recruiter replies, referral asks, cold outreach, follow-ups — from your real résumé + profile |
 | **Job board** | Pulls open roles straight from company ATS boards (Greenhouse, Lever, Ashby) — no API key needed |
