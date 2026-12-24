@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { chatJSON } from "@/lib/openai";
 
-const schema = z.object({
+export const schema = z.object({
   summary: z.string(),
-  category: z.enum([
+  category: z
+    .enum([
     "recruiter_outreach",
     "application_ack",
     "interview_invite",
@@ -14,7 +15,8 @@ const schema = z.object({
     "referral",
     "networking",
     "other",
-  ]),
+    ])
+    .catch("other"),
   company: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
   actionNeeded: z.boolean(),
@@ -35,10 +37,15 @@ const schema = z.object({
       ]),
     })
     .nullable()
-    .optional(),
+    .optional()
+    // "Please confirm" with no date: drop the deadline, keep the summary.
+    .catch(null),
   // Lenient on purpose: one odd field must not throw away the whole summary.
   interviews: z.preprocess(
-    (v) => (v == null ? [] : Array.isArray(v) ? v : [v]),
+    (v) =>
+      (v == null ? [] : Array.isArray(v) ? v : [v]).filter(
+        (r) => typeof r?.scheduledAt === "string",
+      ),
     z.array(
       z.object({
         type: z
@@ -156,15 +163,18 @@ export async function summarizeThread({
   subject,
   messages,
   today,
+  signal,
 }: {
   subject: string | null;
   messages: { from: string; date: string; body: string }[];
   today: string;
+  signal?: AbortSignal;
 }): Promise<{ data: ThreadSummary; model: string }> {
   return chatJSON({
     system: SYSTEM,
     user: `Today: ${today}\nSubject: ${subject ?? "(none)"}\n\n${buildTranscript(messages)}`,
     schema,
     maxTokens: 2000,
+    signal,
   });
 }

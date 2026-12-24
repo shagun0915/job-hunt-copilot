@@ -107,6 +107,8 @@ async function gmail<T>(path: string, params?: Record<string, string>): Promise<
  */
 export const JOB_QUERY =
   'newer_than:90d -category:promotions -category:social ' +
+  // LinkedIn job alerts aren't recruiter mail, and each one costs a model call.
+  '-from:jobalerts-noreply@linkedin.com -from:jobs-listings@linkedin.com ' +
   '(subject:(interview OR "online assessment" OR "coding challenge" OR application OR applying OR applied OR candidacy OR "next steps" OR recruiter OR "phone screen" OR offer OR "take-home" OR "take home" OR assessment OR hiring OR position) ' +
   'OR "your application" OR "thank you for applying" OR "thanks for applying" OR "application status" OR "your candidacy" OR "we received your application" OR "move forward" OR "unfortunately" OR "interview" ' +
   'OR from:(greenhouse.io OR lever.co OR ashbyhq.com OR myworkday.com OR hire.lever.co OR workday OR icims.com OR smartrecruiters.com OR jobvite.com OR successfactors OR taleo OR workable.com OR breezy.hr OR bamboohr.com OR linkedin.com OR wellfound.com))';

@@ -127,14 +127,15 @@ Raw `fetch` against the Gmail REST API — no SDK. The Google access token comes
 from the NextAuth `Account` row; the `signIn` callback re-persists the tokens on
 every login (the Prisma adapter only writes them on first link), and a stale
 token that 401s triggers one forced refresh + retry. The sync pages through up to
-50 recent threads (90 days, all tabs but Promotions and Social), matching job
+50 recent threads (90 days, no Promotions, Social or LinkedIn job alerts), matching job
 keywords in the body as well as the subject. MIME payloads are walked to
 pull `text/plain` (falling back to stripped HTML). `syncInbox()` upserts
 threads/messages, summarizes threads that are new, changed or failed last time,
 best-effort links each thread to an application, and can create a new application
 straight from a thread. A long thread is trimmed from the oldest end, so the
-latest reschedule survives. Summarising stops at a time budget or the first rate
-limit; the sync result says how many threads are waiting and why.
+latest reschedule survives. Threads are stored first; summarising then runs
+against one deadline that also cuts off a call in flight, or stops at the first
+rate limit; the sync result says how many threads are waiting and why.
 
 When a thread links to exactly one application, the summary also creates its
 deadlines and one interview per scheduled round. Reading the thread again moves a

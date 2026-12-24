@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { aiConfigured, env } from "@/lib/env";
 
@@ -53,12 +54,15 @@ export async function chatJSON<T>({
   schema,
   model = env.openaiModel,
   maxTokens = 1500,
+  signal,
 }: {
   system: string;
   user: string;
   schema: z.ZodType<T>;
   model?: string;
   maxTokens?: number;
+  /** Bounds the whole call, retries included. */
+  signal?: AbortSignal;
 }): Promise<{ data: T; model: string }> {
   const messages = [
     { role: "system" as const, content: system },
@@ -75,18 +79,23 @@ export async function chatJSON<T>({
     messages,
   } as const;
 
+  // With a deadline, the SDK's own retries are off: they wait as long as the
+  // provider's retry-after asks, which can be longer than the caller has.
+  const options = signal ? { signal, maxRetries: 0 } : undefined;
+
   const once = async () => {
     try {
-      return await openai().chat.completions.create({
-        ...base,
-        response_format: { type: "json_object" },
-      });
+      return await openai().chat.completions.create(
+        { ...base, response_format: { type: "json_object" } },
+        options,
+      );
     } catch (e) {
       // Rate limits must bubble to the retry loop below.
       if (e instanceof OpenAI.APIError && e.status === 429) throw e;
+      if (signal?.aborted) throw e;
       // Otherwise assume the endpoint rejected response_format — retry plain
       // and lean on the "return ONLY JSON" instruction + defensive parsing.
-      return openai().chat.completions.create(base);
+      return openai().chat.completions.create(base, options);
     }
   };
 
@@ -103,7 +112,7 @@ export async function chatJSON<T>({
         e instanceof OpenAI.APIError &&
         e.status === 429
       ) {
-        await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
+        await sleep(4000 * (attempt + 1), undefined, { signal });
         continue;
       }
       throw e;

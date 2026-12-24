@@ -57,7 +57,11 @@ async function guessApplication(
   return null;
 }
 
-const SUMMARIZE_BUDGET_MS = 40_000;
+// The function is killed at 60s. Everything, Gmail included, has to be done by
+// SYNC_DEADLINE_MS, and one slow thread must not use up all of it.
+const SYNC_DEADLINE_MS = 50_000;
+const MAX_CALL_MS = 30_000;
+const MIN_CALL_MS = 6_000;
 
 async function persistThread(t: GmailThread) {
   const existing = await prisma.emailThread.findUnique({
@@ -109,6 +113,7 @@ async function persistThread(t: GmailThread) {
  * extract deadlines. Caller is responsible for auth and cache revalidation.
  */
 export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
+  const startedAt = Date.now();
   let ids: string[];
   try {
     ids = await listJobThreadIds(maxThreads);
@@ -130,10 +135,9 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
   let rateLimited = false;
   let failure: string | undefined;
   const today = dayInAppZone(new Date());
-  const startedAt = Date.now();
 
-  // Fetch from Gmail a few at a time (it's the slow, I/O-bound part); the
-  // DB writes and LLM calls below stay sequential to respect rate limits.
+  // Fetch from Gmail a few at a time (it's I/O-bound); the DB writes and LLM
+  // calls below stay sequential to respect rate limits.
   const FETCH_BATCH = 5;
   const threads: (GmailThread | null)[] = [];
   for (let i = 0; i < ids.length; i += FETCH_BATCH) {
@@ -143,32 +147,33 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
     threads.push(...batch);
   }
 
+  // Store every thread before summarising any, so new mail shows up even when
+  // the model is slow.
+  const stored: (Awaited<ReturnType<typeof persistThread>> & { t: GmailThread })[] = [];
   for (const t of threads) {
     if (!t || t.messages.length === 0) continue;
+    const row = await persistThread(t);
+    if (row.isNew) created++;
+    else if (row.hasNewMessages) updated++;
+    stored.push({ ...row, t });
+  }
 
-    const {
-      threadRowId,
-      isNew,
-      hasNewMessages,
-      summarizedAt,
-      existingApplicationId,
-    } = await persistThread(t);
-    if (isNew) created++;
-    else if (hasNewMessages) updated++;
-
-    // Stay inside the function's 60s budget; anything skipped here is still
-    // unsummarized, so the next sync picks it up.
+  for (const { t, threadRowId, summarizedAt, existingApplicationId } of stored) {
     if (!aiConfigured || !needsSummary(summarizedAt, t.lastMessageAt)) continue;
-    // Once the provider rate-limits, further calls only burn the time budget.
-    if (rateLimited || Date.now() - startedAt >= SUMMARIZE_BUDGET_MS) {
+    // Anything skipped stays unsummarized, so the next sync picks it up. Once
+    // the provider rate-limits, further calls only burn the time budget.
+    const remaining = SYNC_DEADLINE_MS - (Date.now() - startedAt);
+    if (rateLimited || remaining < MIN_CALL_MS) {
       pending++;
       continue;
     }
+    const signal = AbortSignal.timeout(Math.min(remaining, MAX_CALL_MS));
 
     try {
       const { data } = await summarizeThread({
         subject: t.subject,
         today,
+        signal,
         messages: t.messages.map((m) => ({
           // Name and address: the phishing check needs the sender's domain.
           from: m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email,
@@ -270,7 +275,8 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
       // The thread is already stored; needsSummary() retries it next time.
       pending++;
       if (e instanceof OpenAI.APIError && e.status === 429) rateLimited = true;
-      failure ??= `${t.subject ?? "(no subject)"}: ${aiErrorMessage(e)}`;
+      const reason = signal.aborted ? "The AI did not answer in time." : aiErrorMessage(e);
+      failure ??= `${t.subject ?? "(no subject)"}: ${reason}`;
       console.error("summarize failed", t.id, e);
     }
   }
