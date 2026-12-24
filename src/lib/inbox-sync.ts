@@ -8,6 +8,7 @@ import { summarizeThread } from "@/lib/ai/summarize-thread";
 import { disambiguateByRole } from "@/lib/application-match";
 import { needsSummary } from "@/lib/thread-rules";
 import { planInterviews } from "@/lib/interview-rounds";
+import { byPriority } from "@/lib/thread-priority";
 
 export type SyncResult = {
   error?: string;
@@ -158,7 +159,15 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
     stored.push({ ...row, t });
   }
 
-  for (const { t, threadRowId, summarizedAt, existingApplicationId } of stored) {
+  const tracked = await prisma.application.findMany({
+    select: { company: { select: { name: true } } },
+  });
+  const queue = byPriority(
+    stored.map((s) => ({ ...s, subject: s.t.subject, messages: s.t.messages })),
+    tracked.map((a) => a.company.name),
+  );
+
+  for (const { t, threadRowId, summarizedAt, existingApplicationId } of queue) {
     if (!aiConfigured || !needsSummary(summarizedAt, t.lastMessageAt)) continue;
     // Anything skipped stays unsummarized, so the next sync picks it up. Once
     // the provider rate-limits, further calls only burn the time budget.

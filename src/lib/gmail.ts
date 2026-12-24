@@ -99,19 +99,30 @@ async function gmail<T>(path: string, params?: Record<string, string>): Promise<
 }
 
 /**
- * Broad query that catches most job-search correspondence. Keywords match
- * anywhere in the mail (not just the subject) — "Thank you for your interest"
- * and "update on your candidacy" mails rarely say "application" in the
- * subject. Promotions/Social are excluded; everything else (Primary, Updates,
- * Forums, uncategorised) is in scope. The LLM triage drops the non-job noise.
+ * Recruiting mail only. Single common words ("unfortunately", "offer",
+ * "interview" anywhere in the body) also match newsletters and server alerts,
+ * and every match costs a model call.
  */
-export const JOB_QUERY =
-  'newer_than:90d -category:promotions -category:social ' +
-  // LinkedIn job alerts aren't recruiter mail, and each one costs a model call.
-  '-from:jobalerts-noreply@linkedin.com -from:jobs-listings@linkedin.com ' +
-  '(subject:(interview OR "online assessment" OR "coding challenge" OR application OR applying OR applied OR candidacy OR "next steps" OR recruiter OR "phone screen" OR offer OR "take-home" OR "take home" OR assessment OR hiring OR position) ' +
-  'OR "your application" OR "thank you for applying" OR "thanks for applying" OR "application status" OR "your candidacy" OR "we received your application" OR "move forward" OR "unfortunately" OR "interview" ' +
-  'OR from:(greenhouse.io OR lever.co OR ashbyhq.com OR myworkday.com OR hire.lever.co OR workday OR icims.com OR smartrecruiters.com OR jobvite.com OR successfactors OR taleo OR workable.com OR breezy.hr OR bamboohr.com OR linkedin.com OR wellfound.com))';
+export const JOB_QUERY = [
+  "newer_than:90d -category:promotions -category:social",
+  // Job alerts and hosting notices aren't about an application.
+  "-from:(jobalerts-noreply@linkedin.com OR jobs-listings@linkedin.com OR no-reply@render.com)",
+  "{" +
+    [
+      'subject:(interview OR "online assessment" OR "coding challenge" OR application OR applying OR applied OR candidacy OR "next steps" OR recruiter OR "phone screen" OR "offer letter" OR "job offer" OR "take-home" OR "take home" OR assessment OR hiring OR position)',
+      '"your application"',
+      '"thank you for applying"',
+      '"thanks for applying"',
+      '"application status"',
+      '"your candidacy"',
+      '"we received your application"',
+      '"your interview"',
+      '"move forward with other candidates"',
+      // ATS senders, plus LinkedIn's application receipts and recruiter InMail.
+      "from:(greenhouse.io OR lever.co OR ashbyhq.com OR myworkday.com OR hire.lever.co OR workday OR icims.com OR smartrecruiters.com OR jobvite.com OR successfactors OR taleo OR workable.com OR breezy.hr OR bamboohr.com OR wellfound.com OR jobs-noreply@linkedin.com OR inmail-hit-reply@linkedin.com)",
+    ].join(" ") +
+    "}",
+].join(" ");
 
 export type GmailMessage = {
   id: string;
