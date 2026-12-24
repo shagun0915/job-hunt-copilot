@@ -126,7 +126,9 @@ availability, a "never claim" list) into every generation.
 Raw `fetch` against the Gmail REST API — no SDK. The Google access token comes
 from the NextAuth `Account` row; the `signIn` callback re-persists the tokens on
 every login (the Prisma adapter only writes them on first link), and a stale
-token that 401s triggers one forced refresh + retry. MIME payloads are walked to
+token that 401s triggers one forced refresh + retry. The sync pages through up to
+50 recent threads (90 days, all tabs but Promotions and Social), matching job
+keywords in the body as well as the subject. MIME payloads are walked to
 pull `text/plain` (falling back to stripped HTML). `syncInbox()` upserts
 threads/messages, summarizes only new or changed threads, best-effort links each
 thread to an application, and can create a new application straight from a thread.
@@ -200,6 +202,7 @@ account or nobody. What is worth calling out:
 | `npm run build` / `vercel-build` | production build (the latter also runs `prisma migrate deploy`) |
 | `npm run typecheck` | `next typegen && tsc --noEmit` |
 | `npm run lint` / `npm test` | ESLint / Vitest |
+| `npm run eval:inbox` | score the inbox summariser against labelled threads (calls the real model) |
 | `npm run db:up` / `db:migrate` / `db:deploy` / `db:seed` / `db:seed:demo` / `db:studio` / `db:reset` | database |
 
 ## Tests & CI
@@ -209,3 +212,25 @@ MIME walker, salary/date formatting, status metadata. GitHub Actions
 (`.github/workflows/ci.yml`) spins up Postgres and runs migrate → typecheck →
 lint → test → build on every push and PR, all in fully-degraded mode (no API
 keys) to prove the graceful-degradation contract.
+
+## Evals
+
+Unit tests can't tell whether a prompt change made the model worse, so the inbox
+summariser (the source of deadlines, interviews and the phishing flag) has an
+eval. `src/lib/ai/eval/inbox-cases.ts` holds hand-labelled threads with fictional
+companies and people: scams, legitimate lookalikes, relative dates, a reschedule,
+a prompt injection. `npm run eval:inbox` runs them through the real model and
+reports per-field accuracy plus misses and false alarms. A label asserts only the
+fields it is sure about.
+
+```bash
+npm run eval:inbox -- --only=phish-national-id,rejection
+npm run eval:inbox -- --limit=10 --delay=15000 --out=eval-result.json
+```
+
+It needs `OPENAI_API_KEY` in `.env` / `.env.local`, spends one request per case
+and stays out of CI (free-tier Gemini allows about 20 requests a day). The cases
+are synthetic and fairly clear-cut, so passing them is a regression check, not a
+measure of accuracy on a real inbox. When a real thread is summarised wrongly,
+anonymise it and add it as a case. The scoring logic itself is unit-tested and
+does run in CI. Résumé tailoring and drafting have no eval yet.

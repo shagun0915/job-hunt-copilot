@@ -79,6 +79,9 @@ Gmail sync; full setup, deployment and architecture are in
 
 - Every LLM call is JSON-mode + Zod-validated — structured output, not prose
   scraped after the fact.
+- The inbox summariser has an [eval](docs/ENGINEERING.md#evals): hand-labelled
+  fictional threads, including scams and legitimate lookalikes, scored on the
+  phishing flag, deadlines and interviews.
 - Nonce-based CSP, Row Level Security on every table, zero secrets ever
   committed (`gitleaks`-clean history).
 - A real phishing email caught during testing is now auto-flagged in the

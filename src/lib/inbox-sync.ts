@@ -156,7 +156,8 @@ export async function runInboxSync(maxThreads = 50): Promise<SyncResult> {
         subject: t.subject,
         today,
         messages: t.messages.map((m) => ({
-          from: `${m.from.name || m.from.email}`,
+          // Name and address: the phishing check needs the sender's domain.
+          from: m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email,
           date: m.date?.toISOString().slice(0, 10) ?? "unknown",
           body: m.bodyText || m.snippet,
         })),
