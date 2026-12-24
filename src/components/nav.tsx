@@ -49,9 +49,9 @@ export function Nav({
     <nav className="flex flex-col gap-1">
       <Link
         href="/"
-        className="mb-4 flex items-center gap-2 px-2 text-sm font-semibold"
+        className="mb-5 flex items-center gap-2 px-2 font-display text-base font-semibold"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-fg">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-fg">
           <Sparkles className="h-4 w-4" />
         </span>
         Job Hunt Copilot
@@ -62,10 +62,10 @@ export function Nav({
           key={l.href}
           href={l.href}
           className={cn(
-            "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
+            "flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition-all",
             isActive(l.href, l.exact)
-              ? "bg-surface-2 font-medium text-foreground"
-              : "text-muted hover:bg-surface-2 hover:text-foreground",
+              ? "bg-surface font-semibold text-primary shadow-sm"
+              : "text-muted hover:bg-surface/70 hover:text-foreground",
           )}
         >
           <l.icon className="h-4 w-4 shrink-0" />
@@ -98,7 +98,7 @@ export function MobileNav() {
   return (
     <div className="mb-4 flex items-center gap-3 border-b border-border pb-3 md:hidden">
       <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-fg">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-fg">
           <Sparkles className="h-4 w-4" />
         </span>
       </Link>
@@ -108,10 +108,10 @@ export function MobileNav() {
             key={l.href}
             href={l.href}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors",
+              "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-colors",
               isActive(l.href, l.exact)
-                ? "bg-surface-2 font-medium text-foreground"
-                : "text-muted hover:bg-surface-2",
+                ? "bg-surface font-semibold text-primary shadow-sm"
+                : "text-muted hover:bg-surface/70",
             )}
           >
             <l.icon className="h-3.5 w-3.5 shrink-0" />

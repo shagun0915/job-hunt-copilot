@@ -1,28 +1,54 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f7f8;
-  --surface: #ffffff;
-  --surface-2: #f2f2f4;
-  --border: #e4e4e7;
-  --foreground: #18181b;
-  --muted: #71717a;
-  --primary: #4f46e5;
+  --background: #fbf6f1;
+  --surface: #fffdfb;
+  --surface-2: #f5ece4;
+  --border: #eee2d8;
+  --foreground: #35272a;
+  --muted: #8a7478;
+  --primary: #b8435f;
   --primary-fg: #ffffff;
-  --ring: #a5b4fc;
+  --ring: #efb1bd;
+  --shadow-color: 110 60 50;
+  --blush: #fbe3e4;
+  --blush-ink: #8f3348;
+  --peach: #fde6d3;
+  --peach-ink: #8a4a20;
+  --butter: #fbefc4;
+  --butter-ink: #76560c;
+  --sage: #e0eddc;
+  --sage-ink: #3d6136;
+  --sky: #dcebf5;
+  --sky-ink: #2b5578;
+  --lilac: #ebe2f6;
+  --lilac-ink: #5b3f86;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0b;
-    --surface: #141416;
-    --surface-2: #1c1c20;
-    --border: #2a2a30;
-    --foreground: #ededee;
-    --muted: #8a8a94;
-    --primary: #6366f1;
-    --primary-fg: #ffffff;
-    --ring: #4338ca;
+    --background: #171214;
+    --surface: #221b1e;
+    --surface-2: #2c2327;
+    --border: #3a2f33;
+    --foreground: #f4ebe8;
+    --muted: #ab979b;
+    --primary: #f095a5;
+    --primary-fg: #2b1117;
+    --ring: #8f4655;
+    --shadow-color: 0 0 0;
+    --blush: #3d242a;
+    --blush-ink: #f6b9c4;
+    --peach: #3d2a1f;
+    --peach-ink: #f5c3a0;
+    --butter: #38301a;
+    --butter-ink: #eed98f;
+    --sage: #233122;
+    --sage-ink: #bcdbb4;
+    --sky: #1f2e3b;
+    --sky-ink: #acd0ee;
+    --lilac: #2e263e;
+    --lilac-ink: #cfbbf0;
   }
 }
 
@@ -36,14 +62,49 @@
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans);
+  --color-blush: var(--blush);
+  --color-blush-ink: var(--blush-ink);
+  --color-peach: var(--peach);
+  --color-peach-ink: var(--peach-ink);
+  --color-butter: var(--butter);
+  --color-butter-ink: var(--butter-ink);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-sky: var(--sky);
+  --color-sky-ink: var(--sky-ink);
+  --color-lilac: var(--lilac);
+  --color-lilac-ink: var(--lilac-ink);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-fraunces);
   --font-mono: var(--font-geist-mono);
+  /* Rounder than Tailwind's defaults, app-wide. */
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.05),
+    0 6px 20px rgb(var(--shadow-color) / 0.06);
+  --shadow-lift: 0 4px 8px rgb(var(--shadow-color) / 0.08),
+    0 16px 36px rgb(var(--shadow-color) / 0.14);
 }
 
 body {
-  background: var(--background);
+  /* Two soft washes of colour behind everything. */
+  background:
+    radial-gradient(60rem 40rem at 0% 0%, color-mix(in srgb, var(--blush) 70%, transparent), transparent 70%),
+    radial-gradient(50rem 36rem at 100% 10%, color-mix(in srgb, var(--lilac) 55%, transparent), transparent 70%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display), ui-serif, Georgia, serif;
+    letter-spacing: -0.01em;
+  }
 }
 
 * {

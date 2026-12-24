@@ -1,6 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { TONES, toneFor, type Tone } from "@/lib/tone";
 
 /* ---------------------------------- Button --------------------------------- */
 
@@ -8,10 +9,10 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
 
 const buttonBase =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition-all disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-fg hover:opacity-90",
+  primary: "bg-primary text-primary-fg shadow-sm hover:-translate-y-0.5 hover:opacity-95",
   secondary:
     "bg-surface border border-border text-foreground hover:bg-surface-2",
   ghost: "text-muted hover:text-foreground hover:bg-surface-2",
@@ -20,8 +21,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-2.5 text-xs",
-  md: "h-9 px-3.5 text-sm",
+  sm: "h-8 px-3 text-xs",
+  md: "h-10 px-5 text-sm",
 };
 
 export function buttonClass(
@@ -84,7 +85,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-surface shadow-sm",
+        "rounded-2xl border border-border/60 bg-surface shadow-sm",
         className,
       )}
       {...props}
@@ -96,7 +97,7 @@ export function CardBody({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-4", className)} {...props} />;
+  return <div className={cn("p-5", className)} {...props} />;
 }
 
 /* --------------------------------- Inputs ---------------------------------- */
@@ -172,7 +173,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-border bg-surface/50 p-10 text-center">
+    <div className="rounded-2xl border-2 border-dashed border-border bg-surface/60 p-12 text-center">
       <p className="text-sm font-medium text-foreground">{title}</p>
       {description ? (
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{description}</p>
@@ -196,7 +197,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold">{title}</h1>
         {description ? (
           <p className="mt-0.5 text-sm text-muted">{description}</p>
         ) : null}
@@ -210,20 +211,44 @@ export function Stat({
   label,
   value,
   sub,
+  tone = "blush",
 }: {
   label: string;
   value: React.ReactNode;
   sub?: string;
+  tone?: Tone;
 }) {
   return (
-    <Card>
-      <CardBody>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
-          {label}
-        </p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-        {sub ? <p className="mt-0.5 text-xs text-muted">{sub}</p> : null}
-      </CardBody>
-    </Card>
+    <div className={cn("rounded-2xl p-5 shadow-sm", TONES[tone])}>
+      <p className="text-xs font-semibold uppercase tracking-wide opacity-80">
+        {label}
+      </p>
+      <p className="mt-2 font-display text-4xl font-semibold tabular-nums">
+        {value}
+      </p>
+      {sub ? <p className="mt-1 text-xs opacity-80">{sub}</p> : null}
+    </div>
+  );
+}
+
+/** Company initial on its own pastel, so rows and cards are easy to scan. */
+export function Monogram({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-base font-semibold",
+        TONES[toneFor(name)],
+        className,
+      )}
+    >
+      {name.trim().charAt(0).toUpperCase()}
+    </span>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { Card, CardBody, EmptyState, LinkButton, PageHeader, Stat } from "@/components/ui";
+import { Card, CardBody, EmptyState, LinkButton, Monogram, PageHeader, Stat } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
 import { fmtDate, fmtDateTime, relativeDays, daysBetween } from "@/lib/utils";
 import { STATUS_META } from "@/lib/status";
@@ -79,24 +79,26 @@ export default async function Dashboard() {
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Applications" value={total} sub={`${active} active`} />
+            <Stat tone="blush" label="Applications" value={total} sub={`${active} active`} />
             <Stat
+              tone="lilac"
               label="Response rate"
               value={`${responseRate}%`}
               sub={`${gotResponse}/${applied.length} advanced`}
             />
-            <Stat label="Offers" value={offers} />
+            <Stat tone="sage" label="Offers" value={offers} />
             <Stat
+              tone="butter"
               label="Upcoming deadlines"
               value={overdue}
               sub={overdue ? "next 30 days" : "all clear"}
             />
           </div>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 gap-5 *:mb-5 *:break-inside-avoid lg:columns-2">
             <Card>
               <CardBody>
-                <h2 className="mb-3 text-sm font-semibold">Upcoming deadlines</h2>
+                <h2 className="mb-3 text-lg font-semibold">Upcoming deadlines</h2>
                 {upcomingDeadlines.length === 0 ? (
                   <p className="text-sm text-muted">Nothing due. Nice.</p>
                 ) : (
@@ -148,7 +150,7 @@ export default async function Dashboard() {
 
             <Card>
               <CardBody>
-                <h2 className="mb-3 text-sm font-semibold">
+                <h2 className="mb-3 text-lg font-semibold">
                   Needs follow-up{" "}
                   <span className="text-xs font-normal text-muted">
                     (silent {FOLLOW_UP_DAYS}+ days)
@@ -185,7 +187,7 @@ export default async function Dashboard() {
 
             <Card>
               <CardBody>
-                <h2 className="mb-3 text-sm font-semibold">Upcoming interviews</h2>
+                <h2 className="mb-3 text-lg font-semibold">Upcoming interviews</h2>
                 {upcomingInterviews.length === 0 ? (
                   <p className="text-sm text-muted">None scheduled.</p>
                 ) : (
@@ -214,7 +216,7 @@ export default async function Dashboard() {
 
             <Card>
               <CardBody>
-                <h2 className="mb-3 text-sm font-semibold">Recent activity</h2>
+                <h2 className="mb-3 text-lg font-semibold">Recent activity</h2>
                 <ul className="space-y-2 text-sm">
                   {recentEvents.map((e) => (
                     <li key={e.id} className="flex justify-between gap-2">
@@ -239,9 +241,9 @@ export default async function Dashboard() {
             </Card>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-1">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Pipeline</h2>
+              <h2 className="text-lg font-semibold">Pipeline</h2>
               <Link
                 href="/applications"
                 className="text-xs text-muted hover:text-foreground"
@@ -254,8 +256,9 @@ export default async function Dashboard() {
                 <Link
                   key={a.id}
                   href={`/applications/${a.id}`}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:border-primary/40"
+                  className="flex items-center gap-2 rounded-full border border-border/60 bg-surface py-1.5 pr-2 pl-1.5 text-sm shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lift"
                 >
+                  <Monogram name={a.company.name} className="h-7 w-7 text-sm" />
                   {a.company.name}
                   <StatusBadge status={a.status} />
                 </Link>
